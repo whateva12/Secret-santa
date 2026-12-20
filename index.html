@@ -48,12 +48,14 @@
     .brand{font-weight:900;letter-spacing:2.5px;color:var(--gold2);font-size:16px;text-shadow:0 0 18px #e8c56b44}
     .brand span{color:#fff8e9;font-weight:500}
     main{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:42px 20px 70px}
-   .santa-decoration {
+  .santa-decoration {
   position: fixed;
-  left: 30px;
-  top: 150px;
-  width: 340px;
+  left: 45px;
+  top: 220px;
+  width: 430px;
+  max-width: 32vw;
   height: auto;
+  object-fit: contain;
   z-index: 2;
   pointer-events: none;
   animation: santaFloat 3s ease-in-out infinite;
@@ -70,10 +72,10 @@
 
 @media (max-width: 700px) {
   .santa-decoration {
-    width: 150px;
-    left: 5px;
-    top: 100px;
-    opacity: 0.9;
+    width: 180px;
+    max-width: 42vw;
+    left: 12px;
+    top: 155px;
   }
 }
     .hero{text-align:center;margin:25px auto 36px;max-width:690px}
