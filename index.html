@@ -211,12 +211,53 @@
   <p class="footer">MADE WITH LOVE · FOR THE JOY OF GIVING</p>
 </main>
 <script>
-  // Supabase publishable/anon key is intended for browser use. Never put a service_role/secret key here.
-  const SUPABASE_URL = 'https://psmipinxuvubprarphah.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5Ys2-f5v0T7q1o-nY63cKQ_cTHi3naG';
-  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-  const $ = id => document.getElementById(id);
-  // Enter key navigation
+const SUPABASE_URL = 'https://psmipinxuvubprarphah.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5Ys2-f5v0T7q1o-nY63cKQ_cTHi3naG';
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
+
+const $ = id => document.getElementById(id);
+
+let currentPhone = null;
+let currentPin = null;
+let currentName = null;
+let isRevealed = false;
+let generatedPin = null;
+let currentMode = 'register';
+
+function showMessage(id, message, type = '') {
+  $(id).className = 'msg ' + type;
+  $(id).textContent = message;
+}
+
+function setBusy(busy) {
+  $('continueBtn').disabled = busy;
+  $('loginBtn').disabled = busy;
+  $('savePinBtn').disabled = busy;
+}
+
+function setMode(mode) {
+  currentMode = mode;
+
+  $('nameArea').classList.toggle('hidden', mode !== 'register');
+  $('continueBtn').classList.toggle('hidden', mode !== 'register');
+  $('loginArea').classList.toggle('hidden', mode !== 'login');
+  $('pinArea').classList.add('hidden');
+
+  $('registerModeBtn').classList.toggle('primary', mode === 'register');
+  $('loginModeBtn').classList.toggle('primary', mode === 'login');
+
+  $('regMsg').textContent = '';
+  generatedPin = null;
+  $('pinDisplay').value = '';
+}
+
+$('registerModeBtn').addEventListener('click', () => setMode('register'));
+$('loginModeBtn').addEventListener('click', () => setMode('login'));
+
 $('personName').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     e.preventDefault();
@@ -227,131 +268,345 @@ $('personName').addEventListener('keydown', e => {
 $('phone').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    $('continueBtn').click();
+    if (currentMode === 'register') {
+      $('continueBtn').click();
+    } else {
+      $('loginPin').focus();
+    }
   }
 });
 
-$('otp').addEventListener('keydown', e => {
+$('loginPin').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    $('verifyBtn').click();
+    $('loginBtn').click();
   }
 });
-  let pending = null, currentPhone = null, currentName = null, currentParticipantId = null, isRevealed = false;
 
-  function showMessage(id, message, type='') { $(id).className = 'msg ' + type; $(id).textContent = message; }
-  function setBusy(busy) { $('continueBtn').disabled = busy; $('verifyBtn').disabled = busy; }
-
-  $('continueBtn').addEventListener('click', () => {
-    const name = $('personName').value.trim();
-    const phone = $('phone').value.replace(/\D/g, '');
-    if (name.length < 2 || !/^\d{10}$/.test(phone)) {
-      showMessage('regMsg', 'Enter your name and a valid 10-digit mobile number.', 'error'); return;
+// Open participant scratch card
+async function openParticipant(phone, pin) {
+  const { data: rows, error } = await supabaseClient.rpc(
+    'get_assignment_by_pin',
+    {
+      p_phone: phone,
+      p_pin: pin
     }
-    pending = { name, phone };
-    $('otpArea').classList.remove('hidden');
-    showMessage('regMsg', 'OTP generated. Enter 123456 below.', 'success');
-  });
+  );
 
-  $('verifyBtn').addEventListener('click', async () => {
-    if (!pending) return;
-    const otp = $('otp').value.trim();
-    if (otp !== '123456') { showMessage('regMsg', 'Incorrect OTP.', 'error'); return; }
-    setBusy(true);
-    showMessage('regMsg', 'Registering securely with the database…');
-    try {
-      const { data: participantId, error: registerError } = await supabaseClient.rpc('register_participant_demo', {
-        p_full_name: pending.name,
-        p_phone: pending.phone,
-        p_otp: otp
-      });
-      if (registerError) throw registerError;
+  if (error) throw error;
 
-      currentParticipantId = participantId;
-      currentPhone = pending.phone;
+  const assignment = Array.isArray(rows) ? rows[0] : rows;
 
-      // Load an existing assignment only if this participant already has one.
-      const { data: rows, error: assignmentError } = await supabaseClient.rpc('get_assignment_demo', { p_phone: pending.phone });
-      if (assignmentError) throw assignmentError;
-      const assignment = Array.isArray(rows) ? rows[0] : rows;
+  currentPhone = phone;
+  currentPin = pin;
+  currentName = assignment?.assigned_name || null;
+  isRevealed = !!assignment?.is_revealed;
 
-      currentName = assignment?.assigned_name || null;
-      isRevealed = !!assignment?.is_revealed;
-      pending = null;
+  $('registerPanel').classList.add('hidden');
+  $('scratchPanel').classList.remove('hidden');
 
-      $('registerPanel').classList.add('hidden');
-      $('scratchPanel').classList.remove('hidden');
-      $('welcome').textContent = "It's time to make someone's Christmas unforgettable";
-      $('prizeName').textContent = isRevealed ? currentName : '••••••••';
-      $('scratchHint').classList.toggle('hidden', isRevealed);
-      $('scratchNote').textContent = isRevealed ? 'This name has already been revealed.' : 'Scratch the gold surface to reveal your unique name.';
-      initCanvas(!isRevealed);
-    } catch (error) {
-      console.error(error);
-      showMessage('regMsg', error.message || 'Something went wrong. Please try again.', 'error');
-    } finally { setBusy(false); }
-  });
+  $('welcome').textContent =
+    "It's time to make someone's Christmas unforgettable";
 
-  function initCanvas(active) {
-    const canvas = $('scratchCanvas'), wrap = $('scratchWrap'), ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(wrap.clientWidth * dpr); canvas.height = Math.round(wrap.clientHeight * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const w = wrap.clientWidth, h = wrap.clientHeight;
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#e9d69b'); grad.addColorStop(.5, '#9f8b61'); grad.addColorStop(1, '#d9c28b');
-    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fff8df'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.fillText('SECRET SANTA', w/2, h/2+5);
-    ctx.globalCompositeOperation = 'destination-out';
-    let drawing = false, finished = false;
-    function point(e) { const r = canvas.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
-    function scratch(e) {
-      if (!drawing || finished || !active) return;
-      const p = point(e); ctx.beginPath(); ctx.arc(p.x, p.y, 22, 0, Math.PI*2); ctx.fill();
-      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let transparent = 0; for (let i=3; i<pixels.length; i+=4) if (pixels[i] < 80) transparent++;
-      if (transparent/(pixels.length/4) > .43) { finished = true; canvas.style.opacity = '0'; canvas.style.pointerEvents = 'none'; $('scratchHint').classList.add('hidden'); finishScratch(); }
-    }
-    canvas.style.opacity = active ? '1' : '0'; canvas.style.pointerEvents = active ? 'auto' : 'none';
-    canvas.onpointerdown = active ? e => { drawing = true; canvas.setPointerCapture(e.pointerId); scratch(e); } : null;
-    canvas.onpointermove = active ? scratch : null;
-    canvas.onpointerup = canvas.onpointercancel = () => { drawing = false; };
+  $('prizeName').textContent = isRevealed
+    ? currentName
+    : '••••••••';
+
+  $('scratchHint').classList.toggle('hidden', isRevealed);
+
+  $('scratchNote').textContent = isRevealed
+    ? 'This name has already been revealed.'
+    : 'Scratch the gold surface to reveal your unique name.';
+
+  initCanvas(!isRevealed);
+}
+
+// Registration
+$('continueBtn').addEventListener('click', async () => {
+  const name = $('personName').value.trim();
+  const phone = $('phone').value.replace(/\D/g, '');
+
+  if (name.length < 2 || !/^\d{10}$/.test(phone)) {
+    showMessage(
+      'regMsg',
+      'Enter your name and a valid 10-digit mobile number.',
+      'error'
+    );
+    return;
   }
 
-  async function finishScratch() {
-    if (!currentPhone || !currentParticipantId || isRevealed) return;
-    $('scratchNote').textContent = 'Assigning and saving your reveal…';
-    try {
-      // Assign a unique random name only when the participant scratches.
-      const { data: assignedName, error: assignError } = await supabaseClient.rpc('assign_random_name', {
-        p_participant_id: currentParticipantId
-      });
-      if (assignError) throw assignError;
-      if (!assignedName) throw new Error('No name was assigned. Please contact the administrator.');
+  setBusy(true);
+  showMessage('regMsg', 'Generating your unique PIN securely...');
 
-      // Mark the saved assignment as revealed.
-      const { data, error } = await supabaseClient.rpc('reveal_assignment_demo', { p_phone: currentPhone });
-      if (error) throw error;
+  try {
+    const { data, error } = await supabaseClient.rpc(
+      'register_participant_pin',
+      {
+        p_full_name: name,
+        p_phone: phone
+      }
+    );
 
-      currentName = data || assignedName;
-      isRevealed = true;
-      $('prizeName').textContent = currentName;
-      $('scratchNote').textContent = 'Your unique name has been revealed. This card cannot be scratched again.';
-    } catch (error) {
-      console.error(error);
-      $('scratchNote').textContent = error.message || 'Could not save the reveal. Please contact the administrator before refreshing.';
-      $('scratchCanvas').style.opacity = '1';
-      $('scratchCanvas').style.pointerEvents = 'none';
+    if (error) throw error;
+
+    if (!data || !data.pin) {
+      throw new Error('PIN generation failed. Please try again.');
+    }
+
+    currentPhone = phone;
+    currentPin = data.pin;
+    generatedPin = data.pin;
+
+    $('pinDisplay').value = generatedPin;
+    $('pinArea').classList.remove('hidden');
+
+    $('continueBtn').classList.add('hidden');
+
+    showMessage(
+      'regMsg',
+      'Registration successful! Save your PIN before continuing.',
+      'success'
+    );
+
+  } catch (error) {
+    console.error(error);
+    showMessage(
+      'regMsg',
+      error.message || 'Registration failed. Please try again.',
+      'error'
+    );
+  } finally {
+    setBusy(false);
+  }
+});
+
+// Continue after saving generated PIN
+$('savePinBtn').addEventListener('click', async () => {
+  if (!generatedPin || !currentPhone) return;
+
+  setBusy(true);
+
+  try {
+    await openParticipant(currentPhone, generatedPin);
+    generatedPin = null;
+  } catch (error) {
+    console.error(error);
+    showMessage(
+      'regMsg',
+      error.message || 'Could not open your card.',
+      'error'
+    );
+  } finally {
+    setBusy(false);
+  }
+});
+
+// Login
+$('loginBtn').addEventListener('click', async () => {
+  const phone = $('phone').value.replace(/\D/g, '');
+  const pin = $('loginPin').value.trim();
+
+  if (!/^\d{10}$/.test(phone) || !/^\d{6}$/.test(pin)) {
+    showMessage(
+      'regMsg',
+      'Enter a valid mobile number and 6-digit PIN.',
+      'error'
+    );
+    return;
+  }
+
+  setBusy(true);
+  showMessage('regMsg', 'Verifying your PIN...');
+
+  try {
+    const { data, error } = await supabaseClient.rpc(
+      'login_participant_pin',
+      {
+        p_phone: phone,
+        p_pin: pin
+      }
+    );
+
+    if (error) throw error;
+
+    if (!data) {
+      throw new Error('Login failed. Please try again.');
+    }
+
+    await openParticipant(phone, pin);
+
+  } catch (error) {
+    console.error(error);
+    showMessage(
+      'regMsg',
+      error.message || 'Invalid mobile number or PIN.',
+      'error'
+    );
+  } finally {
+    setBusy(false);
+  }
+});
+
+// Scratch canvas — existing design and animation logic preserved
+function initCanvas(active) {
+  const canvas = $('scratchCanvas');
+  const wrap = $('scratchWrap');
+  const ctx = canvas.getContext('2d');
+
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width = Math.round(wrap.clientWidth * dpr);
+  canvas.height = Math.round(wrap.clientHeight * dpr);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+
+  grad.addColorStop(0, '#e9d69b');
+  grad.addColorStop(.5, '#9f8b61');
+  grad.addColorStop(1, '#d9c28b');
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.fillStyle = '#fff8df';
+  ctx.font = 'bold 12px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('SECRET SANTA', w / 2, h / 2 + 5);
+
+  ctx.globalCompositeOperation = 'destination-out';
+
+  let drawing = false;
+  let finished = false;
+
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+
+    return {
+      x: e.clientX - r.left,
+      y: e.clientY - r.top
+    };
+  }
+
+  function scratch(e) {
+    if (!drawing || finished || !active) return;
+
+    const p = point(e);
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    const pixels = ctx.getImageData(
+      0, 0, canvas.width, canvas.height
+    ).data;
+
+    let transparent = 0;
+
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] < 80) transparent++;
+    }
+
+    if (transparent / (pixels.length / 4) > .43) {
+      finished = true;
+      canvas.style.opacity = '0';
+      canvas.style.pointerEvents = 'none';
+      $('scratchHint').classList.add('hidden');
+      finishScratch();
     }
   }
 
-  $('exitBtn').addEventListener('click', () => {
-    currentPhone = null; currentName = null; currentParticipantId = null; isRevealed = false; pending = null;
-    $('scratchPanel').classList.add('hidden'); $('registerPanel').classList.remove('hidden');
-    $('otpArea').classList.add('hidden'); $('otp').value = ''; $('personName').value = ''; $('phone').value = '';
-    $('prizeName').textContent = '••••••••'; $('regMsg').textContent = '';
-  });
-  window.addEventListener('resize', () => { if (currentPhone && !isRevealed) initCanvas(true); });
+  canvas.style.opacity = active ? '1' : '0';
+  canvas.style.pointerEvents = active ? 'auto' : 'none';
+
+  canvas.onpointerdown = active
+    ? e => {
+        drawing = true;
+        canvas.setPointerCapture(e.pointerId);
+        scratch(e);
+      }
+    : null;
+
+  canvas.onpointermove = active ? scratch : null;
+
+  canvas.onpointerup = canvas.onpointercancel = () => {
+    drawing = false;
+  };
+}
+
+// Secure reveal using mobile number + PIN
+async function finishScratch() {
+  if (!currentPhone || !currentPin || isRevealed) return;
+
+  $('scratchNote').textContent = 'Assigning and saving your reveal…';
+
+  try {
+    const { data, error } = await supabaseClient.rpc(
+      'reveal_assignment_by_pin',
+      {
+        p_phone: currentPhone,
+        p_pin: currentPin
+      }
+    );
+
+    if (error) throw error;
+
+    if (!data) {
+      throw new Error('No name was returned. Please contact the administrator.');
+    }
+
+    currentName = data;
+    isRevealed = true;
+
+    $('prizeName').textContent = currentName;
+
+    $('scratchNote').textContent =
+      'Your unique name has been revealed. This card cannot be scratched again.';
+
+  } catch (error) {
+    console.error(error);
+
+    $('scratchNote').textContent =
+      error.message || 'Could not save the reveal. Please try again.';
+
+    $('scratchCanvas').style.opacity = '1';
+    $('scratchCanvas').style.pointerEvents = 'auto';
+  }
+}
+
+// Exit participant view
+$('exitBtn').addEventListener('click', () => {
+  currentPhone = null;
+  currentPin = null;
+  currentName = null;
+  generatedPin = null;
+  isRevealed = false;
+
+  $('scratchPanel').classList.add('hidden');
+  $('registerPanel').classList.remove('hidden');
+
+  $('personName').value = '';
+  $('phone').value = '';
+  $('loginPin').value = '';
+  $('pinDisplay').value = '';
+
+  $('pinArea').classList.add('hidden');
+  $('regMsg').textContent = '';
+
+  $('continueBtn').classList.remove('hidden');
+
+  setMode('register');
+});
+
+window.addEventListener('resize', () => {
+  if (currentPhone && !isRevealed) {
+    initCanvas(true);
+  }
+});
 </script>
 </body>
 </html>
