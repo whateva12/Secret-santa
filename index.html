@@ -161,6 +161,46 @@
     @media(prefers-reduced-motion:reduce){
       *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
     }
+    /* Golden Christmas snowfall and floating gifts */
+    .gold-snow-layer{
+      position:fixed;inset:0;overflow:hidden;pointer-events:none;
+      z-index:2;contain:strict;
+    }
+    .gold-flake{
+      position:absolute;top:-35px;left:var(--left);
+      color:var(--gold2);font-size:var(--size);line-height:1;
+      opacity:var(--opacity);text-shadow:0 0 9px #d9b76588;
+      animation:goldFall var(--duration) linear var(--delay) infinite;
+      will-change:transform;
+    }
+    @keyframes goldFall{
+      0%{transform:translate3d(0,-5vh,0) rotate(0deg)}
+      50%{transform:translate3d(var(--drift),50vh,0) rotate(180deg)}
+      100%{transform:translate3d(0,110vh,0) rotate(360deg)}
+    }
+    .floating-gift{
+      position:fixed;z-index:2;pointer-events:none;user-select:none;
+      font-size:clamp(28px,4vw,48px);opacity:.62;
+      filter:drop-shadow(0 5px 12px #0008);
+      animation:giftFloat 5.5s ease-in-out infinite;
+    }
+    .floating-gift.gift-left{left:18px;bottom:26px;animation-delay:-1.8s}
+    .floating-gift.gift-right{right:20px;top:36%;animation-delay:-3.2s}
+    .floating-gift.gift-top{right:13%;top:105px;font-size:clamp(22px,3vw,34px);animation-delay:-.7s}
+    @keyframes giftFloat{
+      0%,100%{transform:translateY(0) rotate(-5deg)}
+      50%{transform:translateY(-13px) rotate(5deg)}
+    }
+    @media(max-width:700px){
+      .floating-gift.gift-left{left:7px;bottom:12px}
+      .floating-gift.gift-right{right:7px;top:42%;font-size:27px}
+      .floating-gift.gift-top{right:8%;top:92px}
+      .gold-flake{font-size:calc(var(--size)*.82)}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .gold-flake,.floating-gift{animation:none!important}
+    }
+
 #welcome {
   text-align: center;
 }
@@ -172,6 +212,10 @@
 </head>
 <body>
 <header><div class="brand">SECRET <span>SANTA</span> 🎄</div></header>
+<div class="gold-snow-layer" id="goldSnowLayer" aria-hidden="true"></div>
+<div class="floating-gift gift-left" aria-hidden="true">🎁</div>
+<div class="floating-gift gift-right" aria-hidden="true">🎁</div>
+<div class="floating-gift gift-top" aria-hidden="true">🎁</div>
 <main>
   <img src="secret.santa.png" class="santa-decoration" alt="Santa">
   <section class="hero"><div class="eyebrow">✦ THE MAGIC OF GIVING ✦</div><h1>A little Christmas<br><em>surprise awaits.</em></h1><p>Scratch to See Whose Santa You Are</p></section>
@@ -222,6 +266,28 @@ const supabaseClient = window.supabase.createClient(
 );
 
 const $ = id => document.getElementById(id);
+
+// Lightweight golden snowfall: fewer flakes on mobile for smooth performance.
+(function addGoldenSnow(){
+  const layer = $('goldSnowLayer');
+  if (!layer) return;
+  const mobile = window.matchMedia('(max-width: 700px)').matches;
+  const count = mobile ? 16 : 28;
+  const fragment = document.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const flake = document.createElement('span');
+    flake.className = 'gold-flake';
+    flake.textContent = i % 4 === 0 ? '✧' : '❄';
+    flake.style.setProperty('--left', `${Math.random() * 100}%`);
+    flake.style.setProperty('--size', `${9 + Math.random() * 10}px`);
+    flake.style.setProperty('--opacity', `${0.28 + Math.random() * 0.42}`);
+    flake.style.setProperty('--duration', `${13 + Math.random() * 15}s`);
+    flake.style.setProperty('--delay', `${-Math.random() * 28}s`);
+    flake.style.setProperty('--drift', `${-35 + Math.random() * 70}px`);
+    fragment.appendChild(flake);
+  }
+  layer.appendChild(fragment);
+})();
 
 let currentPhone = null;
 let currentPin = null;
