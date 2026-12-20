@@ -50,15 +50,15 @@
     main{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:42px 20px 70px}
   .santa-decoration {
   position: fixed;
-  left: 0px;
-top: 130px;
-width: 1500px;
-max-width: 55vw;
+  left: 0;
+  top: 130px;
+  width: 650px;
+  max-width: 45vw;
   height: auto;
   object-fit: contain;
   z-index: 2;
   pointer-events: none;
-  animation: santaFloat 3s ease-in-out infinite;
+  animation: santaFloat 4s ease-in-out infinite;
 }
 
 @keyframes santaFloat {
@@ -66,16 +66,22 @@ max-width: 55vw;
     transform: translateY(0) rotate(-2deg);
   }
   50% {
-    transform: translateY(-12px) rotate(2deg);
+    transform: translateY(-8px) rotate(2deg);
   }
 }
 
 @media (max-width: 700px) {
   .santa-decoration {
-    width: 220px;
-    max-width: 55vw;
+    width: 300px;
+    max-width: 75vw;
     left: 5px;
-    top: 190px;
+    top: 150px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .santa-decoration {
+    animation: none;
   }
 }
     .hero{text-align:center;margin:25px auto 36px;max-width:690px}
