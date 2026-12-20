@@ -148,6 +148,27 @@
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5Ys2-f5v0T7q1o-nY63cKQ_cTHi3naG';
   const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   const $ = id => document.getElementById(id);
+  // Enter key navigation
+$('personName').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('phone').focus();
+  }
+});
+
+$('phone').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('continueBtn').click();
+  }
+});
+
+$('otp').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('verifyBtn').click();
+  }
+});
   let pending = null, currentPhone = null, currentName = null, currentParticipantId = null, isRevealed = false;
 
   function showMessage(id, message, type='') { $(id).className = 'msg ' + type; $(id).textContent = message; }
