@@ -72,10 +72,20 @@
 
 @media (max-width: 700px) {
   .santa-decoration {
-    width: 300px;
+    width: 280px;
     max-width: 75vw;
     left: 5px;
     top: 150px;
+    animation: santaFloatMobile 5s ease-in-out infinite;
+  }
+}
+
+@keyframes santaFloatMobile {
+  0%, 100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.5deg);
   }
 }
 
