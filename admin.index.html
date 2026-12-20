@@ -1,1 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa | Admin Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg:#071b16; --panel:#0d2921; --panel2:#12372b;
+  --gold:#d9b765; --gold2:#f5df9d; --text:#fff8e9;
+  --muted:#b8c7ba; --line:#315343; --red:#b52d35;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; color:var(--text);
+  background:radial-gradient(ellipse at 50% -15%,#24543d,transparent 48%),
+  linear-gradient(145deg,#061711,#09231b 55%,#06150f);
+  font:15px/1.5 Inter,system-ui,Arial,sans-serif;
+}
+header{
+  padding:19px 5%; border-bottom:1px solid #d9b76555;
+  background:#061711eF; display:flex; justify-content:space-between;
+  align-items:center; gap:15px; position:sticky; top:0; z-index:5;
+}
+.brand{font-weight:900;letter-spacing:2px;color:var(--gold2)}
+.brand span{color:white;font-weight:500}
+main{max-width:1150px;margin:35px auto;padding:0 20px 60px}
+h1,h2{font-family:Georgia,serif;font-weight:500}
+h1{font-size:36px;margin:0 0 5px}
+h2{font-size:25px;margin:0 0 18px}
+.muted{color:var(--muted)}
+.panel{
+  background:linear-gradient(145deg,#12372bea,#0a241cf2);
+  border:1px solid #d9b76555;border-radius:18px;
+  padding:25px;margin:20px 0;box-shadow:0 15px 40px #0004;
+}
+input{
+  width:100%;padding:13px 14px;border-radius:10px;
+  border:1px solid #52715e;background:#061a14;
+  color:white;font:inherit;outline:none;
+}
+input:focus{border-color:var(--gold)}
+button{
+  border:1px solid #d9b76566;background:#153b2d;color:var(--gold2);
+  padding:11px 17px;border-radius:10px;cursor:pointer;
+  font-weight:700;font-size:13px;
+}
+button:hover{filter:brightness(1.15)}
+button.primary{
+  background:linear-gradient(135deg,#e8c978,#c69a45);
+  color:#172116;border-color:#f7e4a7;
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+.login{max-width:430px;margin:70px auto}
+.login label{display:block;margin:15px 0 7px;color:var(--gold2);font-size:13px}
+.full{width:100%;margin-top:18px}
+.message{min-height:20px;margin-top:12px;font-size:13px}
+.error{color:#ff9999}.success{color:#a9e2ad}
+.hidden{display:none!important}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+.stat{
+  background:#061a14a8;border:1px solid var(--line);
+  border-radius:14px;padding:19px;
+}
+.stat small{color:var(--muted)}
+.stat strong{display:block;font-size:30px;color:var(--gold2);margin-top:5px}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:17px}
+.toolbar input{flex:1;min-width:220px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:750px}
+th,td{text-align:left;padding:13px 12px;border-bottom:1px solid #315343;font-size:13px}
+th{color:var(--gold2);font-weight:700;background:#061a1480}
+td{color:var(--text)}
+.status{display:inline-block;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:700}
+.revealed{background:#1d5538;color:#a9e2ad}
+.pending{background:#57451c;color:#f5df9d}
+.unassigned{background:#493033;color:#ffb2b2}
+.empty{text-align:center;padding:35px;color:var(--muted)}
 
+.action-cell{display:flex;gap:7px;flex-wrap:wrap;min-width:190px}
+.action-btn{padding:7px 10px;font-size:11px}
+.danger-panel{border-color:#a94343;background:linear-gradient(145deg,#3a1c1fea,#241414f2)}
+.danger-panel p{color:#e8caca;margin-top:-8px}
+button.danger{background:#63272b;border-color:#c65b62;color:#ffe1e1}
+.pin-modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+.pin-card{width:min(420px,100%);background:#0d2921;border:1px solid var(--gold);border-radius:18px;padding:25px;box-shadow:0 20px 60px #0009}
+.pin-value{font-size:34px;letter-spacing:7px;text-align:center;color:var(--gold2);font-weight:900;background:#061a14;padding:18px;border-radius:12px;margin:18px 0}
+.pin-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:700px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  main{padding:0 13px 40px}
+  .panel{padding:18px}
+  h1{font-size:30px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">SECRET <span>SANTA</span> 🎄 · ADMIN</div>
+  <button id="logoutBtn" class="hidden">Logout</button>
+</header>
+
+<main>
+  <section id="loginPanel" class="panel login">
+    <h1>Welcome Back 🎅</h1>
+    <p class="muted">Sign in to your Secret Santa admin dashboard.</p>
+
+    <label for="email">Admin email</label>
+    <input id="email" type="email" placeholder="Enter admin email" autocomplete="username">
+
+    <label for="password">Password</label>
+    <input id="password" type="password" placeholder="Enter password" autocomplete="current-password">
+
+    <button class="primary full" id="loginBtn">Login to Dashboard</button>
+    <div id="loginMessage" class="message" role="status"></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="topline">
+      <div>
+        <h1>Dashboard Overview 🎄</h1>
+        <div class="muted">Manage your Secret Santa participants.</div>
+      </div>
+      <button id="refreshBtn">↻ Refresh Data</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><small>Total Participants</small><strong id="totalCount">0</strong></div>
+      <div class="stat"><small>Assigned</small><strong id="assignedCount">0</strong></div>
+      <div class="stat"><small>Revealed</small><strong id="revealedCount">0</strong></div>
+      <div class="stat"><small>Pending Reveal</small><strong id="pendingCount">0</strong></div>
+    </div>
+
+    <section class="panel">
+      <div class="topline">
+        <h2>Participant Management</h2>
+        <button class="primary" id="exportBtn">↓ Export CSV</button>
+      </div>
+
+      <div class="toolbar">
+        <input id="searchInput" placeholder="Search name, phone or assigned name...">
+      </div>
+
+      <div id="dataMessage" class="message muted">Loading participant data...</div>
+
+      <div class="table-wrap">
+        <table style="min-width:950px">
+          <thead>
+            <tr>
+              <th>Participant</th>
+              <th>Phone</th>
+              <th>Assigned Name</th>
+              <th>Status</th>
+              <th>Registered</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="participantRows">
+            <tr><td colspan="6" class="empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel danger-panel">
+      <h2>Danger Zone ⚠️</h2>
+      <p>Resetting all assignments removes every participant's current assigned name. Participants and PINs will remain unchanged.</p>
+      <button class="danger" id="resetAllBtn">Reset All Assignments</button>
+      <div id="adminActionMessage" class="message" role="status"></div>
+    </section>
+
+        <section class="panel">
+      <div class="topline">
+        <h2>Name Pool Management 🎁</h2>
+        <strong id="namePoolCount">0 Names</strong>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <small>Total Names</small>
+          <strong id="totalNames">0</strong>
+        </div>
+        <div class="stat">
+          <small>Assigned Names</small>
+          <strong id="assignedNames">0</strong>
+        </div>
+        <div class="stat">
+          <small>Available Names</small>
+          <strong id="availableNames">0</strong>
+        </div>
+        <div class="stat">
+          <small>Unassigned</small>
+          <strong id="unassignedNames">0</strong>
+        </div>
+      </div>
+
+      <div class="toolbar" style="margin-top:20px">
+        <input
+  id="nameSearchInput"
+  placeholder="Search name or phone number..."
+  oninput="searchNamePool()"
+>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Phone Number</th>
+              <th>Assignment Status</th>
+            </tr>
+          </thead>
+          <tbody id="namePoolRows">
+            <tr><td colspan="3" class="empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+</main>
+
+<div id="pinModal" class="pin-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+  <div class="pin-card">
+    <h2 id="pinModalTitle">New Participant PIN</h2>
+    <p class="muted">Share this PIN securely with the participant. It will only be shown here once.</p>
+    <div id="newPinValue" class="pin-value">------</div>
+    <div class="pin-actions">
+      <button class="primary" id="copyPinBtn">Copy PIN</button>
+      <button id="closePinBtn">Close</button>
+    </div>
+    <div id="pinModalMessage" class="message" role="status"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://psmipinxuvubprarphah.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5Ys2-f5v0T7q1o-nY63cKQ_cTHi3naG';
+
+// Admin account UID: only this account can use the dashboard.
+const ADMIN_UID = '21dd830d-1c8e-4f60-93ab-d07e574cc734';
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
+
+const $ = id => document.getElementById(id);
+
+let allParticipants = [];
+let visibleParticipants = [];
+
+function message(id, text, type='') {
+  $(id).textContent = text;
+  $(id).className = 'message ' + type;
+}
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;',
+    '"':'&quot;', "'":'&#39;'
+  })[char]);
+}
+
+function showDashboard() {
+  $('loginPanel').classList.add('hidden');
+  $('dashboard').classList.remove('hidden');
+  $('logoutBtn').classList.remove('hidden');
+}
+
+function showLogin() {
+  $('dashboard').classList.add('hidden');
+  $('loginPanel').classList.remove('hidden');
+  $('logoutBtn').classList.add('hidden');
+}
+
+async function checkAdmin(user) {
+  if (!user || user.id !== ADMIN_UID) {
+    await db.auth.signOut();
+    showLogin();
+    message('loginMessage', 'Access denied. Admin account only.', 'error');
+    return false;
+  }
+  return true;
+}
+
+async function login() {
+  const email = $('email').value.trim();
+  const password = $('password').value;
+
+  if (!email || !password) {
+    message('loginMessage', 'Enter your email and password.', 'error');
+    return;
+  }
+
+  $('loginBtn').disabled = true;
+  message('loginMessage', 'Signing in...');
+
+  try {
+    const {data, error} = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    if (!await checkAdmin(data.user)) return;
+
+    showDashboard();
+    await loadData();
+
+  } catch (error) {
+    message('loginMessage', error.message || 'Login failed.', 'error');
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+}
+
+async function loadData() {
+  message('dataMessage', 'Loading data from Supabase...');
+
+  try {
+    const [participantsResult, assignmentsResult, namesResult] =
+      await Promise.all([
+        db.from('participants')
+          .select('id,full_name,phone,created_at')
+          .order('created_at', {ascending:false})
+          .limit(2000),
+
+        db.from('assignments')
+          .select('id,participant_id,name_id,is_revealed,assigned_at,revealed_at')
+          .limit(2000),
+
+        db.from('name_pool')
+          .select('id,"Name","Phone Number",is_assigned')
+          .limit(2000)
+      ]);
+
+    if (participantsResult.error) throw participantsResult.error;
+    if (assignmentsResult.error) throw assignmentsResult.error;
+    if (namesResult.error) throw namesResult.error;
+allNames = namesResult.data || [];
+renderNamePool(allNames);
+    const nameMap = new Map(
+      (namesResult.data || []).map(n => [n.id, n])
+    );
+
+    const assignmentMap = new Map(
+      (assignmentsResult.data || []).map(a => [a.participant_id, a])
+    );
+
+    allParticipants = (participantsResult.data || []).map(p => {
+      const assignment = assignmentMap.get(p.id);
+      const assignedName = assignment
+        ? nameMap.get(assignment.name_id)
+        : null;
+
+      return {
+        ...p,
+        assignment,
+        assignedName: assignedName?.Name || '',
+        assignedPhone: assignedName?.['Phone Number'] || ''
+      };
+    });
+
+    updateStats();
+    renderRows(allParticipants);
+    message('dataMessage',
+      `Loaded ${allParticipants.length} participants successfully.`,
+      'success'
+    );
+
+  } catch (error) {
+    console.error(error);
+    message('dataMessage', error.message || 'Could not load dashboard data.', 'error');
+    $('participantRows').innerHTML =
+      '<tr><td colspan="6" class="empty">Unable to load data.</td></tr>';
+  }
+}
+let allNames = [];
+
+function renderNamePool(names) {
+  const assigned = names.filter(n => n.is_assigned === true).length;
+  const available = names.length - assigned;
+
+  $('totalNames').textContent = names.length;
+  $('assignedNames').textContent = assigned;
+  $('availableNames').textContent = available;
+  $('unassignedNames').textContent = available;
+  $('namePoolCount').textContent = `${names.length} Names`;
+
+  if (!names.length) {
+    $('namePoolRows').innerHTML =
+      '<tr><td colspan="3" class="empty">No names found.</td></tr>';
+    return;
+  }
+
+  $('namePoolRows').innerHTML = names.map(n => `
+    <tr>
+      <td>${escapeHTML(n.Name)}</td>
+      <td>${escapeHTML(n['Phone Number'] || '—')}</td>
+      <td>
+        <span class="status ${n.is_assigned ? 'revealed' : 'pending'}">
+          ${n.is_assigned ? 'Assigned' : 'Available'}
+        </span>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function searchNamePool() {
+  const term = $('nameSearchInput').value.toLowerCase().trim();
+
+  const filtered = allNames.filter(n =>
+    String(n.Name || '').toLowerCase().includes(term) ||
+    String(n['Phone Number'] || '').toLowerCase().includes(term)
+  );
+
+  renderNamePool(filtered);
+}
+function updateStats() {
+  const assigned = allParticipants.filter(p => p.assignment).length;
+  const revealed = allParticipants.filter(
+    p => p.assignment?.is_revealed === true
+  ).length;
+
+  $('totalCount').textContent = allParticipants.length;
+  $('assignedCount').textContent = assigned;
+  $('revealedCount').textContent = revealed;
+  $('pendingCount').textContent = assigned - revealed;
+}
+
+function renderRows(rows) {
+  visibleParticipants = rows;
+
+  if (!rows.length) {
+    $('participantRows').innerHTML =
+      '<tr><td colspan="6" class="empty">No participants found.</td></tr>';
+    return;
+  }
+
+  $('participantRows').innerHTML = rows.map(p => {
+    let status = 'Not assigned';
+    let statusClass = 'unassigned';
+
+    if (p.assignment?.is_revealed === true) {
+      status = 'Revealed';
+      statusClass = 'revealed';
+    } else if (p.assignment) {
+      status = 'Pending reveal';
+      statusClass = 'pending';
+    }
+
+    const date = p.created_at
+      ? new Date(p.created_at).toLocaleDateString()
+      : '—';
+
+    return `
+      <tr>
+        <td>${escapeHTML(p.full_name)}</td>
+        <td>${escapeHTML(p.phone)}</td>
+        <td>${escapeHTML(p.assignedName || '—')}</td>
+        <td><span class="status ${statusClass}">${status}</span></td>
+        <td>${escapeHTML(date)}</td>
+        <td class="action-cell">
+          <button class="action-btn" data-action="pin" data-phone="${escapeHTML(p.phone)}">Reset PIN</button>
+          <button class="action-btn" data-action="assignment" data-id="${escapeHTML(p.id)}">Reset Assignment</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function searchParticipants() {
+  const term = $('searchInput').value.toLowerCase().trim();
+
+  const filtered = allParticipants.filter(p =>
+    String(p.full_name || '').toLowerCase().includes(term) ||
+    String(p.phone || '').toLowerCase().includes(term) ||
+    String(p.assignedName || '').toLowerCase().includes(term)
+  );
+
+  renderRows(filtered);
+}
+
+function exportCSV() {
+  if (!visibleParticipants.length) {
+    message('dataMessage', 'No rows available to export.', 'error');
+    return;
+  }
+
+  const headers = [
+    'Participant Name',
+    'Phone',
+    'Assigned Name',
+    'Assigned Phone',
+    'Status',
+    'Registration Date'
+  ];
+
+  const csvEscape = value =>
+    '"' + String(value ?? '').replace(/"/g, '""') + '"';
+
+  const rows = visibleParticipants.map(p => [
+    p.full_name,
+    p.phone,
+    p.assignedName,
+    p.assignedPhone,
+    p.assignment?.is_revealed === true
+      ? 'Revealed'
+      : p.assignment ? 'Pending reveal' : 'Not assigned',
+    p.created_at || ''
+  ]);
+
+  const csv = [headers, ...rows]
+    .map(row => row.map(csvEscape).join(','))
+    .join('\r\n');
+
+  const blob = new Blob(['\uFEFF' + csv], {
+    type:'text/csv;charset=utf-8;'
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'secret-santa-participants.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function runAdminAction(button, action) {
+  const {data: sessionData, error: sessionError} = await db.auth.getSession();
+  if (sessionError || !sessionData.session || sessionData.session.user.id !== ADMIN_UID) {
+    await db.auth.signOut();
+    showLogin();
+    message('loginMessage', 'Admin session expired. Please sign in again.', 'error');
+    return null;
+  }
+
+  button.disabled = true;
+  try {
+    const result = await action();
+    if (result.error) throw result.error;
+    return result.data;
+  } catch (error) {
+    message('adminActionMessage', error.message || 'Action failed.', 'error');
+    return null;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showPin(pin) {
+  $('newPinValue').textContent = String(pin || '');
+  $('pinModalMessage').textContent = '';
+  $('pinModal').classList.remove('hidden');
+}
+
+$('participantRows').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+
+  const action = button.dataset.action;
+  if (action === 'pin') {
+    const phone = button.dataset.phone;
+    if (!confirm(`Generate a new PIN for ${phone}? The old PIN will stop working.`)) return;
+    const data = await runAdminAction(button, () =>
+      db.rpc('admin_reset_participant_pin', {p_phone: phone})
+    );
+    if (data) {
+      if (!data.pin) {
+        message('adminActionMessage', 'PIN reset response did not include a PIN. Check the Supabase function response.', 'error');
+        return;
+      }
+      showPin(data.pin);
+      message('adminActionMessage', 'PIN reset successfully.', 'success');
+    }
+    return;
+  }
+
+  if (action === 'assignment') {
+    const participantId = button.dataset.id;
+    if (!confirm('Reset this participant’s assignment? Their assigned name will become available again.')) return;
+    const data = await runAdminAction(button, () =>
+      db.rpc('admin_reset_assignment', {p_participant_id: participantId})
+    );
+    if (data) {
+      message('adminActionMessage', 'Participant assignment reset successfully.', 'success');
+      await loadData();
+    }
+  }
+});
+
+$('resetAllBtn').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  if (!confirm('WARNING: This will delete ALL assignments for EVERY participant. Participants and PINs will remain. Continue?')) return;
+  const confirmation = prompt('Type RESET ALL to confirm this action:');
+  if (confirmation !== 'RESET ALL') {
+    message('adminActionMessage', 'Reset all cancelled. Confirmation text did not match.', '');
+    return;
+  }
+  const data = await runAdminAction(button, () =>
+    db.rpc('admin_reset_all_assignments')
+  );
+  if (data) {
+    message('adminActionMessage', `All assignments reset. ${data.deleted_assignments ?? 0} assignment record(s) deleted.`, 'success');
+    await loadData();
+  }
+});
+
+$('copyPinBtn').addEventListener('click', async () => {
+  const pin = $('newPinValue').textContent;
+  try {
+    await navigator.clipboard.writeText(pin);
+    message('pinModalMessage', 'PIN copied. Store it securely.', 'success');
+  } catch (error) {
+    message('pinModalMessage', 'Clipboard access failed. Select and copy the PIN manually.', 'error');
+  }
+});
+
+$('closePinBtn').addEventListener('click', () => {
+  $('pinModal').classList.add('hidden');
+  $('newPinValue').textContent = '------';
+});
+
+$('loginBtn').addEventListener('click', login);
+$('password').addEventListener('keydown', e => {
+  if (e.key === 'Enter') login();
+});
+
+$('logoutBtn').addEventListener('click', async () => {
+  await db.auth.signOut();
+  allParticipants = [];
+  showLogin();
+});
+
+$('refreshBtn').addEventListener('click', loadData);
+$('searchInput').addEventListener('input', searchParticipants);
+$('exportBtn').addEventListener('click', exportCSV);
+
+async function initialize() {
+  const {data, error} = await db.auth.getSession();
+
+  if (error || !data.session) {
+    showLogin();
+    return;
+  }
+
+  if (await checkAdmin(data.session.user)) {
+    showDashboard();
+    await loadData();
+  }
+}
+
+initialize();
+</script>
+</body>
+</html>
